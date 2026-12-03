@@ -1,262 +1,283 @@
-UFO = {}
 
 local SPEED = 500
 local MIN_SPEED = 50
 local MAX_SPEED = 65 -- camera speed is 15
 local HOVER_DOWN_SPEED = 30
-local debug = false
-local players_can_release_others = false
+local VULTURE_DOWN_SPEED = 10
 
-function UFO:new() -- there can only be one
+function initUFOPool()
+    ufos = {}
 
-    local instance = {
-        id = i,
-        x = 0,
-        y = 0,
-        vx = 0,
-        vy = 0,
-        width = 8,
-        height = 8,
-        boundsOffsetX = 4,
-        boundsOffsetY = 4,
-        sprite = 109,
-        sprite2 = 110,
-        active = false,
-        ai_enabled = false,
-        move_dir = -1,
-        state = 1,
-        search_timer = 5,
-        capture_tracker = {},
-        capture_timer = 5,
-        tracker_beam = {
-            x = 0,
-            y = 0,
-            width = 16,
-            height = 32,
-            boundsOffsetX = 4,
-            boundsOffsetY = 28
-        },
-        ignoreList = {}
-    }
-
-    
-
-    setmetatable(instance, { __index = self })
-
-    return instance
+    initActorPool(1, ufos, {type = "ufo", width = 8, height = 8, sprite = 133, sprite2 = 134})
 end
 
-function UFO:enable(x,y)
-    self.x = x * 8
-    self.y = y * 8
-    self.vx = 0
-    self.vy = 0
-    self.state = 1
-    self.active = true
-    self.ai_enabled = true
-    self.search_timer = 5 + flr(rnd(5))
+function initKing()
+    ufos = {}
+    final_boss_health = max(playerCount, 3)
+    initActorPool(1, ufos, {type = "king", width = 16, height = 16, sprite = 34, sprite2 = 139})
+    ufos[1].boundsOffsetX = 8
+    ufos[1].boundsOffsetY = 8
+end
+
+function initVulture()
+    ufos = {}
+
+    initActorPool(1, ufos, {type = "vulture", width = 16, height = 16, sprite = 36, sprite2 = 137})
+
+    ufos[1].boundsOffsetX = 8
+    ufos[1].boundsOffsetY = 8
+    ufos[1].tracker_beam.width = 8
+    ufos[1].tracker_beam.height = 8
+    ufos[1].tracker_beam.boundsOffsetX = 4
+    ufos[1].tracker_beam.boundsOffsetY = 6
 
 end
 
-function UFO:disable()
-    self.x = 0
-    self.y = 0
-    self.active = false
-    self.ai_enabled = false
 
-    for index, value in ipairs(self.capture_tracker) do
-        self.releasePlayer()
-    end
+function enableUFO(xpos, ypos)
 
-    self.ignoreList = {}
+    local ufo = enableActor(ufos, 1, xpos, ypos)
+    --ufo.boundsOffsetX = 4
+    --ufo.boundsOffsetY = 4
+
+    resetUFO(ufo, xpos, ypos)
+
+    return ufo
+
 end
 
-function UFO:update(dt)
 
+function updateUFO(dt)
+    local ufo = ufos[1]
 
-
-
-    if self.active and self.ai_enabled then
-
-        -- move left and right for 5 seconds
-        -- determine attack positions
-        -- drop down and grab players in the air
-        -- rise up, and fly away
-
-        -- jumping on self acts like a platform (or bounces them off?)
-        -- and releases one player
-
-        if self.x + 8 < camera_x 
-        or self.x > camera_x + 200 
-        or self.y < camera_y  
-        or self.y > camera_y + 200 then
-            --self:disable()
-            --printh("ufo out of bounds!") -- to handle this, it should travel to inbounds
-        end
-
-        if self.state == 1 then
+    if ufo.enabled and ufo.ai_enabled then
+        if ufo.state == 1 then
             
-            if self.move_dir > 0 then
-                self.vx = self.move_dir * MAX_SPEED
+            moveLeftRight(ufo, 50)
+
+            if ufo.type == "king" then
+                if ufo.timer_1 == 0 then
+                    enableActor(zombies, -1, ufo.xpos, ufo.ypos)
+                    ufo.timer_1 = 5
+                elseif final_boss_health <= 0 then
+                    ufo.state = 4
+                end                
             else
-                self.vx = self.move_dir * MIN_SPEED
-            end
-
-            if self.x < camera_x + 8 then
-                self.move_dir = abs(self.move_dir)
-                self.x = camera_x + 8
-            elseif self.x > camera_x + 110 then
-                self.move_dir = -abs(self.move_dir)
-                self.x = camera_x + 110
-            end
-
-            self.search_timer = max(self.search_timer - dt, 0)
-
-            if self.search_timer == 0 and self.x > camera_x + 70 then
-                self.vx = 0
-                self.state = 2
-            end
-           
-
-        elseif self.state == 2 then
-            local tile = get_surface_tile_at_pos(self.x)
-            if (tile) then
-                
-                
-                if self.y < (tile.y - 4) * 8 then
-                    self.vy = HOVER_DOWN_SPEED
-                else
-                    self.vy = 0
-                    self.state = 3
-                    self.capture_timer = 5
-                    sfx(3,1)
+                if ufo.timer_1 == 0 and ufo.xpos > camera_x + 70 then
+                    ufo.vx = 0
+                    ufo.state = 2
                 end
             end
-        
-        elseif self.state == 3 then
-            
-            self.capture_timer = max(self.capture_timer - dt, 0)
 
-            self.tracker_beam.x = self.x
-            self.tracker_beam.y = self.y
+            ufo.timer_1 = processTimer(ufo.timer_1, dt)
 
-            if self.capture_timer == 0 then
-                for key, captured in pairs(self.capture_tracker) do
-                    
-                    if (captured.t > .2) then
-                        disablePlayer(captured.player)
+        elseif ufo.state == 2 then
+
+            if ufo.type == "ufo" then
+                local tile = getSurfaceTileAtXPos(ufo.xpos)
+                if (tile) then
+                    if ufo.ypos < (tile.y - 4) * 8 then
+                        ufo.vy = HOVER_DOWN_SPEED
                     else
-                        captured.player.disabled = false
+                        ufo.vy = 0
+                        ufo.state = 3
+                        ufo.timer_1 = 5
+                        sfx(3,1)
                     end
+                else
+                    ufo.state = 1
+                end
+            elseif ufo.type == "vulture" then
+
+                moveLeftRight(ufo, 65)
+
+                if ufo.ypos < (7) * 8 then
+                    ufo.vy = VULTURE_DOWN_SPEED
+                    ufo.tracker_beam.xpos = ufo.xpos
+                    ufo.tracker_beam.ypos = ufo.ypos
+                else
+                    ufo.vy = -VULTURE_DOWN_SPEED
+                    ufo.state = 4
+                    hideCapturedActors(ufo)
                 end
 
-                self.ignoreList = {}
-                self.state = 4
             end
-           
-        elseif self.state == 4 then
-            self.y -= MAX_SPEED * dt
-            if self.y+8 <= camera_y then 
-                self:disable()
-            end           
-            
-            
+
+        
+        elseif ufo.state == 3 then
+            ufo.timer_1 = processTimer(ufo.timer_1, dt)
+            ufo.tracker_beam.xpos = ufo.xpos
+            ufo.tracker_beam.ypos = ufo.ypos
+
+            if ufo.timer_1 == 0 then
+                hideCapturedActors(ufo)
+                ufo.state = 4
+            end                             
+        elseif ufo.state == 4 then
+            ufo.ypos -= MAX_SPEED * dt
+
+            if ufo.ypos+8 <= camera_y-32 then 
+
+                // set 0 to 1 for vulture to respawn
+                if ufo.type == "vulture" and ufo.disabledCount < 0 then
+                    ufo.disabledCount = ufo.disabledCount + 1
+                    resetUFO(ufo, camera_x + 8, 8)
+                else    
+
+                    disableActor(ufo)
+                    --printh("complete")
+                end
+
+                
+            end                      
         end
 
+        if ufo.type == "vulture" then
+            for key, captured in pairs(ufo.capture_tracker) do
+                captured.player.xpos = ufo.xpos + 4
+                captured.player.ypos = ufo.ypos + 4
+            end
+        end
         
-        local self_new_x = self.x + self.vx * dt
-        local self_new_y = self.y + self.vy * dt
+        if ufo.type == "ufo" then
+           attractPlayers(dt)
+        end
 
-        -- no need for collision checks
-        
-        self.x = self_new_x
-        self.y = self_new_y
-
-        
+        ufo.xpos += ufo.vx * dt
+        ufo.ypos += ufo.vy * dt
 
     end
     
 end
 
-function UFO:attractPlayer(player, dt)
-    if contains(self.ignoreList, player.key) then
-        -- ignore this player
-    elseif self.capture_tracker[player.key] == nil then
+function resetUFO(ufo, xpos, ypos)
+    ufo.xpos = xpos
+    ufo.ypos = ypos
+    ufo.vx = 0
+    ufo.vy = 0
+    ufo.state = 1
+    ufo.timer_1 = 5 + flr(rnd(5))
+    ufo.capture_tracker = {}
+end
+
+function hideCapturedActors(ufo)
+    for _, captured in pairs(ufo.capture_tracker) do
+        captured.player.xpos = -8
+        captured.player.ypos = -8
+        queue_respawn_bird(captured.player.id)
+    end
+end
+
+function capturePlayer(player)
+
+    local ufo = ufos[1]
+
+    if not ufo.capture_tracker[player.id] then
        
-        self.capture_tracker[player.key] = {
+        ufo.capture_tracker[player.id] = {
             player = player,
             t = 0
         }
 
-        self.capture_tracker[player.key].player.disabled = true
-    else
-        local captured = self.capture_tracker[player.key] 
+        disableActor(player)
+        setDisabledPlayerCount(disabledPlayerCount + 1)
 
+    end
 
-        player.x = player.x + (self.x - player.x) * min(captured.t,1)
-        player.y = player.y + ((self.y+8) - player.y) * min(captured.t,1)
+end
+
+function attractPlayers(dt)
+
+    local ufo = ufos[1]
+    --local captured = ufo.capture_tracker[player.id] 
+
+    for _, captured in pairs(ufo.capture_tracker) do
+        captured.player.xpos = captured.player.xpos + (ufo.xpos - captured.player.xpos) * min(captured.t,.2)
+        captured.player.ypos = captured.player.ypos + ((ufo.ypos+8) - captured.player.ypos) * min(captured.t,.2)
 
         captured.t += .1 * dt 
-        -- t will increase past 1 but never in calculations
-        -- t is also used to determine who gets released first
 
-    end
-    
-
-
-    
-end
-
-function UFO:addToIgnoreList(player_key)
-    add(self.ignoreList, player_key)
-end
-
-function UFO:releasePlayer()
-    local t = -1
-    local key_to_release = ""
-
-    for key, captured in pairs(self.capture_tracker) do
-        if captured.t > t then
-            key_to_release = key
-            t = captured.t
+        if captured.t >= .2 then
+            captured.player.xpos = -8
+            captured.player.ypos = -8
         end
     end
-
-    if t > -1 then 
-        add(self.ignoreList, key_to_release)
-        
-        local player = self.capture_tracker[key_to_release].player
-        player.disabled = false
-        player.vx = 0
-        player.vy = 0
-        
-        self.capture_tracker[key_to_release] = nil
-    end
 end
 
-function UFO:draw()
-    if self.active then
-        
+function drawUFO()
 
-        if self.state == 3 or self.state == 4 then
-            spr(self.sprite2, self.x, self.y+6)
+    local ufo = ufos[1]
+
+    if ufo and ufo.enabled then
+        
+        if ufo.type ~= "ufo" then
+            spr(ufo.sprite, ufo.xpos, ufo.ypos, 2, 2)
+        else
+            spr(ufo.sprite, ufo.xpos, ufo.ypos, 1, 1)
         end
 
-        spr(self.sprite, self.x, self.y)
+        if  ufo.state == 3 or ufo.state == 4 or (ufo.type == "vulture" and ufo.state == 2) then
+            
+            if ufo.type == "vulture" then
+                spr(ufo.sprite2, ufo.xpos, ufo.ypos+4)
+            else
+                spr(ufo.sprite2, ufo.xpos, ufo.ypos+6)
+            end
 
-        if debug then
-
-            local ufo_bounds = get_edges(self)
-
-            rect(ufo_bounds.left, ufo_bounds.top, ufo_bounds.right, ufo_bounds.bottom, 8)
-
-            if self.state == 3 then
-                local beam_bounds = get_edges(self.tracker_beam)
+            if debug_mode then
+                local beam_bounds = get_edges(ufo.tracker_beam)
 
                 rect(beam_bounds.left, beam_bounds.top, beam_bounds.right, beam_bounds.bottom, 8)
             end
         end
 
+        if ufo.type == "king" then
+            drawHearts(final_boss_health)               
+        end
+
+        if debug_mode then
+
+            local ufo_bounds = get_edges(ufo)
+
+            rect(ufo_bounds.left, ufo_bounds.top, ufo_bounds.right, ufo_bounds.bottom, 8)
+        end
+
     end
 
+end
+
+function drawHearts(heart_count)
+    local rows = ceil((heart_count * 10) / 128)
+    local hearts_left_to_draw = heart_count
+
+    for i = 1, rows do
+
+        local xpos = camera_x + 4
+        local ypos = camera_y + 4 + (10 *(i-1))
+        local hearts = 12
+
+        if i == rows then
+            hearts = hearts_left_to_draw
+        end
+
+        for j = 1, hearts do
+            spr(131, xpos, ypos)
+            hearts_left_to_draw -= 1
+            xpos += 10
+        end
+        
+    end
+
+
+    
+    -- local xpos = camera_x + 46
+    -- local ypos = camera_y + 4
+    -- local offset = 12
+    -- rectfill(xpos - 2, ypos - 2, xpos - 2 + (offset * 3) , ypos + 9,0 )
+    -- rect(xpos - 2, ypos - 2, xpos - 2 + (offset * 3) , ypos + 9, 8 )
+    -- for i = 1, final_boss_health, 1 do
+    --     spr(8, xpos, ypos)
+    --     xpos += offset
+    -- end
+    
 end

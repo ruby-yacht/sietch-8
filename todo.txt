@@ -1,0 +1,57 @@
+MAIN TASKS
+- Add controller support
+- Finalize player art
+- FIX THE BUG WHERE GAME THINKS SOMEONE IS STILL alive. Affects winning too. Game auto wins on restart
+- [COMPLETE] Fix bug where bounce sound was still heard after death\
+- [COMPLETE] Fix bug where vulture is not properly reset after gameover
+- [COMPLETE] Create victory screen
+- [COMPLETE] Finalize cloud kingdom
+- [COMPLETE] Fix bug where error is received when adding a non-supported key in freeplay mode
+- [COMPLETE] Add keyboard settings with main menu support
+- [COMPLETE] Design and add vulture
+- [COMPLETE] Redesign UFO class to be modular
+- [COMPLETE] Redesign Zombie class to be modular
+- [COMPLETE] Create game over screen
+- [COMPLETE] Create menu with game settings 
+- [COMPLETE] Credits in game
+- [COMPLETE] Add UFOs
+- [COMPLETE] Fix corner collision case
+- [COMPLETE] Add respawn helicopter
+- [COMPLETE] Add zombies
+- [COMPLETE] Make terrain gen random
+- [COMPLETE](fixed by hack) Fix upper bounds limit when jumping
+- [COMPLETE](maybe) Fix chunk gen so that left most chunk de-spawns at the correct offset
+- (?) Fix bug where game finishes mid game
+- 
+
+
+SIDEQUESTS
+- Spawn players all in to the cloud kingdom?
+- images of the complete landscape
+- export player sprites???
+- UFO animation
+- zombie animation
+
+NOTES
+Progression??? -- maybe start location advances over time. Not great but something
+
+zombies
+consider adding different sprites for each area
+
+snow storm
+- when particles start speeding up, don't jump or you'll be sweep away!
+
+Ravens
+- Fly diagonally down to the surface, then up
+- Spawn in the city
+- like the UFO but the don't stop moving left/right when they come down to attract.
+The attract at the roof of buildings.
+
+UFO secret
+Ride the UFO!
+
+Kingdom?
+- everyone respawns and a boss battle begins
+
+-- add visual for zombie spawn point (or turn off ai and gravity?)
+
